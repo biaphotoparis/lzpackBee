@@ -4,7 +4,7 @@
  "repo": "biaphotoparis/lzpackBee",
  "branch": "hive",
  "published": "main",
- "paused": true,
+ "paused": false,
  "tasks": "hive/tasks.jsonl",
  "check": "bee/check",
  "protected": [
