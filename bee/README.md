@@ -8,7 +8,7 @@ The program (`codec/*.c`, built by `bee/relay/build` with the frame `bee/relay/m
 reads the data on descriptor 3 and writes a message on descriptor 4; then `run decode` reads that message alone and
 must write the data back, byte for byte. The judge counts `total_bytes`: the message's length plus the program's
 length as built (static, x86-64). A smaller total, confirmed (`sure_total_bytes`), is progress; nothing else is.
-Each phase has a bound of processor time and memory (`bee/relay/project.json`): stay under six tenths of it.
+Each phase has a bound of 2 seconds of processor time and 256 MB (`bee/relay/project.json`): stay under six tenths of it.
 
 ## The sandbox
 
