@@ -1,4 +1,4 @@
-# The judge's side of the project, on each pull request: the question the hive's judge asks of the project's tip
+# The judge's side of the project, on each pull request and each push to its two branches: the question the hive's judge asks of the project's tip
 # itself (« does the machine work? », docs/relay-judge.md of Bee-ruche/hive): the manifest and its bounds, the tip's
 # build, its two encodings of the corpus and its decoding, each in the judge's own containers, behind its gate. No
 # candidate is judged here. Then a known failure, so that the check is seen to fail when it should: the same tip with
@@ -11,23 +11,33 @@
 name: Judge check
 on:
   pull_request:
+  push:
+    branches:
+      - main
+      - hive
 permissions:
   contents: read
+concurrency:
+  group: judge-check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  tip-itself:
+  judge:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: project
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: Bee-ruche/hive
-          ref: 0000000000000000000000000000000000000000
+          ref: 1fcac96dd98a8b9ea7f6d109e14a20ca51a65e54
           path: protocol
           persist-credentials: false
       - name: The judge is the one the project's hourly run names
@@ -35,8 +45,12 @@ jobs:
           set -euo pipefail
           judged="$(git -C protocol rev-parse HEAD)"
           runs="$(sed -n 's|^ *uses: Bee-ruche/hive/\.github/workflows/run\.yml@\([0-9a-f]\{40\}\)$|\1|p' project/.github/workflows/hive.yml)"
-          echo "this check judges with Bee-ruche/hive at $judged; hive.yml runs $runs"
-          [ "$judged" = "$runs" ] || { echo "::error::move this workflow's judge and hive.yml's commit together"; exit 1; }
+          next="$(sed -n 's|^ *uses: Bee-ruche/hive/\.github/workflows/next\.yml@\([0-9a-f]\{40\}\)$|\1|p' project/.github/workflows/hive.yml)"
+          echo "this check judges with Bee-ruche/hive at $judged; hive.yml runs $runs, and asks for the next run at $next"
+          if [ "$judged" != "$runs" ] || [ "$judged" != "$next" ]; then
+            echo "::error::move this workflow's judge and both of hive.yml's commits together"
+            exit 1
+          fi
       - name: The tip, written out without its repository (the judge refuses a tree that is one)
         run: |
           set -euo pipefail
