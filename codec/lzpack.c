@@ -18,11 +18,28 @@
 #define MIN_MATCH 3u
 #define MAX_MATCH 258u
 #define HASH_BITS 16
-#define CHAIN 32
+#define CHAIN 512
+#define NICE 192u
 
 static unsigned hash3(const unsigned char *p)
 {
     return (((unsigned)p[0] << 8) ^ ((unsigned)p[1] << 4) ^ (unsigned)p[2] * 2654435761u >> 16) & ((1u << HASH_BITS) - 1);
+}
+
+static void find(const unsigned char *in, size_t n, size_t i, const int32_t *head, const int32_t *prev,
+                 size_t *blen, size_t *bdist)
+{
+    *blen = 0; *bdist = 0;
+    if (i + MIN_MATCH > n) return;
+    int32_t cand = head[hash3(in + i)];
+    unsigned tries = CHAIN;
+    size_t room = n - i < MAX_MATCH ? n - i : MAX_MATCH;
+    while (cand >= 0 && i - (size_t)cand <= WINDOW && tries--) {
+        size_t len = 0;
+        while (len < room && in[(size_t)cand + len] == in[i + len]) len++;
+        if (len > *blen) { *blen = len; *bdist = i - (size_t)cand; if (len >= NICE || len == room) break; }
+        cand = prev[(size_t)cand % WINDOW];
+    }
 }
 
 size_t lz_encode(const unsigned char *in, size_t n, unsigned char *out, size_t cap)
@@ -43,17 +60,18 @@ size_t lz_encode(const unsigned char *in, size_t n, unsigned char *out, size_t c
     while (i < n) {
         size_t best_len = 0, best_dist = 0;
 
-        if (i + MIN_MATCH <= n) {
-            unsigned h = hash3(in + i);
-            int32_t cand = head[h];
-            unsigned tries = CHAIN;
-            size_t room = n - i < MAX_MATCH ? n - i : MAX_MATCH;
-            while (cand >= 0 && i - (size_t)cand <= WINDOW && tries--) {
-                size_t len = 0;
-                while (len < room && in[(size_t)cand + len] == in[i + len]) len++;
-                if (len > best_len) { best_len = len; best_dist = i - (size_t)cand; if (len == room) break; }
-                cand = prev[(size_t)cand % WINDOW];
+        find(in, n, i, head, prev, &best_len, &best_dist);
+        if (best_len >= MIN_MATCH && best_len < NICE && i + 1 < n) {   /* lazy: is the next position better? */
+            size_t l2 = 0, d2 = 0;
+            /* the next position is not indexed yet: index i first */
+            if (i + MIN_MATCH <= n) {
+                unsigned h = hash3(in + i);
+                prev[i % WINDOW] = head[h];
+                head[h] = (int32_t)i;
+                find(in, n, i + 1, head, prev, &l2, &d2);
+                head[h] = prev[i % WINDOW];     /* undo: the loop below indexes i again */
             }
+            if (l2 > best_len + 1) best_len = 0;   /* emit a literal, take the longer match next */
         }
         if (items == 8) {                   /* a new group: reserve its flag byte */
             if (o >= cap) return (size_t)-1;
