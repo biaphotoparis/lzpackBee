@@ -1,0 +1,16 @@
+#!/bin/sh
+# The program's build: « sh /src/bee/relay/build », in a container without network that holds the skeleton (this
+# script, main.c) and one program (codec/), and neither the data nor another program. It leaves the program as
+# /out/run. (BEE_SRC and BEE_OUT name other folders than /src and /out: bee/check gives them, the judge does not.)
+#
+# The program is linked statically and against nothing but itself, with no C library: a phase runs in a container that
+# holds no library, and the judge counts every byte of the file. The frame (main.c) has its own start and system calls.
+# The remaining options only lay the file out tighter or switch off what needs a C library (the stack protector's
+# canary, position independence, unwind tables); the symbols are stripped.
+set -eu
+PATH=/usr/bin:/bin
+export PATH
+src="${BEE_SRC:-/src}" out="${BEE_OUT:-/out}"
+cc -O2 -std=gnu99 -Wall -Wextra -ffreestanding -fno-builtin-printf -fno-stack-protector -fcf-protection=none \
+   -fno-asynchronous-unwind-tables -fno-unwind-tables -fno-pie -no-pie -static -nostdlib -Wl,-z,noseparate-code \
+   -Wl,--build-id=none -Wl,-z,norelro -s -I"$src/codec" -o "$out/run" "$src/bee/relay/main.c" "$src"/codec/*.c

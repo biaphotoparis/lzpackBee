@@ -1,0 +1,23 @@
+{
+  "image": "common",
+  "data": {
+    "path": "bee/relay/data",
+    "bytes": 961186,
+    "sha256": "ef7db6528b4eaf4c452b6f5a51591ada1966edb49a7ed0634e8b539c61cb7115"
+  },
+  "skeleton": [
+    "bee/relay/build",
+    "bee/relay/main.c"
+  ],
+  "program": [
+    "codec"
+  ],
+  "build_seconds": 60,
+  "build_processes": 64,
+  "encode_seconds": 10,
+  "decode_seconds": 10,
+  "memory_mb": 256,
+  "output_mb": 16,
+  "program_bytes": 262144,
+  "program_files": 8
+}
